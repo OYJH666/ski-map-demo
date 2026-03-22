@@ -1,0 +1,2249 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="format-detection" content="telephone=no">
+  <title>雪场地图 H5 演示</title>
+  <style>
+    :root {
+      --frame-width: min(100vw, 480px);
+      --rpx: calc(var(--frame-width) / 750);
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+      color-scheme: light;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html,
+    body {
+      margin: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+    }
+
+    body {
+      display: flex;
+      justify-content: center;
+      align-items: stretch;
+      background:
+        radial-gradient(circle at 20% 15%, rgba(255, 255, 255, 0.92) 0%, rgba(255, 255, 255, 0) 18%),
+        radial-gradient(circle at 85% 12%, rgba(191, 219, 254, 0.56) 0%, rgba(191, 219, 254, 0) 22%),
+        linear-gradient(180deg, #cfd8e3 0%, #b8c4d2 100%);
+      color: #1f2937;
+      font-family: "PingFang SC", "Helvetica Neue", Arial, sans-serif;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+
+    button {
+      border: 0;
+      padding: 0;
+      background: none;
+      color: inherit;
+      font: inherit;
+      cursor: pointer;
+    }
+
+    img,
+    svg {
+      display: block;
+      user-select: none;
+      -webkit-user-drag: none;
+      pointer-events: none;
+    }
+
+    #app {
+      position: relative;
+      width: var(--frame-width);
+      max-width: 100%;
+      height: 100vh;
+      height: 100dvh;
+      overflow: hidden;
+      background: #e4e9ed;
+    }
+
+    @media (min-width: 700px) {
+      body {
+        padding: 12px 0;
+      }
+
+      #app {
+        height: calc(100vh - 24px);
+        height: calc(100dvh - 24px);
+        border-radius: 28px;
+        box-shadow: 0 30px 80px rgba(15, 23, 42, 0.26);
+      }
+    }
+
+    .page {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #e4e9ed;
+    }
+
+    .plan-map {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      touch-action: none;
+      background:
+        radial-gradient(circle at 50% 20%, rgba(255, 255, 255, 0.48) 0%, rgba(255, 255, 255, 0) 26%),
+        linear-gradient(180deg, #eef1f3 0%, #d8dee3 100%);
+    }
+
+    .plan-map--coming-soon {
+      background:
+        radial-gradient(circle at 22% 18%, rgba(255, 255, 255, 0.34) 0%, rgba(255, 255, 255, 0) 24%),
+        radial-gradient(circle at 82% 26%, rgba(191, 219, 254, 0.3) 0%, rgba(191, 219, 254, 0) 22%),
+        linear-gradient(180deg, #edf4ff 0%, #d9e6fb 52%, #cfdcf5 100%);
+    }
+
+    .plan-map__wash,
+    .plan-map__vignette {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+
+    .plan-map__wash {
+      background:
+        radial-gradient(circle at 16% 18%, rgba(60, 67, 74, 0.16) 0%, rgba(60, 67, 74, 0) 18%),
+        radial-gradient(circle at 77% 22%, rgba(77, 84, 92, 0.12) 0%, rgba(77, 84, 92, 0) 16%),
+        radial-gradient(circle at 53% 56%, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0) 26%),
+        radial-gradient(circle at 84% 78%, rgba(74, 80, 89, 0.1) 0%, rgba(74, 80, 89, 0) 18%);
+      opacity: 0.92;
+    }
+
+    .plan-map__vignette {
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0) 22%, rgba(15, 23, 42, 0.06) 100%);
+    }
+
+    .plan-map__scene {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 132%;
+      height: 132%;
+      transform-origin: center;
+      will-change: transform;
+      transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .plan-map__scene--gesture-zooming {
+      transition: none;
+    }
+
+    .plan-map__layer {
+      position: absolute;
+      inset: 0;
+      transition: opacity 260ms ease;
+    }
+
+    .plan-map__layer--active,
+    .plan-map__layer--enter {
+      opacity: 1;
+    }
+
+    .plan-map__layer--preload {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .plan-map__layer--leave {
+      opacity: 0;
+    }
+
+    .plan-map__content {
+      position: absolute;
+      inset: 0;
+      transform-origin: center;
+      will-change: transform;
+    }
+
+    .plan-map__base-image,
+    .plan-map__placeholder {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 100%;
+      height: 100%;
+      transform: translate3d(-50%, -50%, 0);
+      backface-visibility: hidden;
+    }
+
+    .plan-map__base-image {
+      object-fit: cover;
+      object-position: center;
+      transition: opacity 260ms ease;
+    }
+
+    .plan-map__placeholder {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: calc(var(--rpx) * 32);
+    }
+
+    .plan-map__placeholder-card {
+      width: calc(var(--rpx) * 380);
+      max-width: 72%;
+      padding: calc(var(--rpx) * 30) calc(var(--rpx) * 32);
+      border-radius: calc(var(--rpx) * 32);
+      background: rgba(248, 250, 252, 0.82);
+      box-shadow: 0 calc(var(--rpx) * 24) calc(var(--rpx) * 48) rgba(15, 23, 42, 0.12);
+      backdrop-filter: blur(24px);
+      text-align: center;
+    }
+
+    .plan-map__placeholder-card--coming-soon {
+      background: rgba(239, 246, 255, 0.88);
+      box-shadow: 0 calc(var(--rpx) * 28) calc(var(--rpx) * 54) rgba(59, 130, 246, 0.16);
+    }
+
+    .plan-map__placeholder-tag {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: calc(var(--rpx) * 112);
+      height: calc(var(--rpx) * 44);
+      margin: 0 auto calc(var(--rpx) * 18);
+      padding: 0 calc(var(--rpx) * 18);
+      border-radius: 999px;
+      background: rgba(148, 163, 184, 0.18);
+      color: #475569;
+      font-size: calc(var(--rpx) * 20);
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .plan-map__placeholder-tag--coming-soon {
+      background: rgba(37, 99, 235, 0.12);
+      color: #1d4ed8;
+    }
+
+    .plan-map__placeholder-title {
+      display: block;
+      font-size: calc(var(--rpx) * 32);
+      line-height: 1.4;
+      font-weight: 600;
+      color: #0f172a;
+    }
+
+    .plan-map__placeholder-desc {
+      display: block;
+      margin-top: calc(var(--rpx) * 12);
+      font-size: calc(var(--rpx) * 22);
+      line-height: 1.7;
+      color: #475569;
+    }
+
+    .map-switcher {
+      position: absolute;
+      left: calc(var(--rpx) * 24);
+      top: calc(var(--safe-top) + var(--rpx) * 24);
+      z-index: 31;
+    }
+
+    .map-switcher__trigger {
+      min-width: calc(var(--rpx) * 244);
+      max-width: calc(var(--frame-width) - var(--rpx) * 188);
+      display: flex;
+      align-items: center;
+      gap: calc(var(--rpx) * 16);
+      padding: calc(var(--rpx) * 16) calc(var(--rpx) * 18);
+      border-radius: calc(var(--rpx) * 30);
+      background: rgba(248, 250, 252, 0.92);
+      box-shadow: 0 calc(var(--rpx) * 16) calc(var(--rpx) * 40) rgba(15, 23, 42, 0.14);
+      backdrop-filter: blur(20px);
+      transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 220ms ease, background 220ms ease, opacity 220ms ease;
+    }
+
+    .map-switcher__trigger:active {
+      transform: scale(0.98);
+    }
+
+    .map-switcher__trigger--active {
+      transform: translateY(calc(var(--rpx) * 4));
+      box-shadow: 0 calc(var(--rpx) * 12) calc(var(--rpx) * 28) rgba(15, 23, 42, 0.14);
+      background: rgba(255, 255, 255, 0.96);
+    }
+
+    .map-switcher__trigger--disabled {
+      pointer-events: none;
+      opacity: 0.8;
+    }
+
+    .map-switcher__trigger-icon {
+      width: calc(var(--rpx) * 56);
+      height: calc(var(--rpx) * 56);
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: calc(var(--rpx) * 20);
+      background: linear-gradient(135deg, #0f172a 0%, #334155 100%);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24);
+    }
+
+    .map-switcher__trigger-icon svg {
+      width: calc(var(--rpx) * 34);
+      height: calc(var(--rpx) * 34);
+    }
+
+    .map-switcher__trigger-meta {
+      min-width: 0;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: calc(var(--rpx) * 4);
+    }
+
+    .map-switcher__trigger-name {
+      display: block;
+      font-size: calc(var(--rpx) * 24);
+      line-height: 1.2;
+      font-weight: 600;
+      color: #0f172a;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .map-switcher__trigger-action {
+      flex-shrink: 0;
+      padding: 0 calc(var(--rpx) * 18);
+      height: calc(var(--rpx) * 44);
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.06);
+      font-size: calc(var(--rpx) * 18);
+      line-height: calc(var(--rpx) * 44);
+      color: #334155;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .map-switcher-sheet {
+      position: absolute;
+      inset: 0;
+      z-index: 34;
+      pointer-events: none;
+    }
+
+    .map-switcher-sheet--open {
+      pointer-events: auto;
+    }
+
+    .map-switcher-sheet__mask {
+      position: absolute;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.22);
+      opacity: 0;
+      transition: opacity 220ms ease;
+    }
+
+    .map-switcher-sheet--open .map-switcher-sheet__mask {
+      opacity: 1;
+    }
+
+    .map-switcher-sheet__panel {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      display: flex;
+      flex-direction: column;
+      height: calc(100% - var(--rpx) * 120);
+      padding: calc(var(--rpx) * 18) calc(var(--rpx) * 24) calc(var(--safe-bottom) + var(--rpx) * 24);
+      overflow: hidden;
+      border-radius: calc(var(--rpx) * 40) calc(var(--rpx) * 40) 0 0;
+      background: rgba(248, 250, 252, 0.96);
+      box-shadow: 0 calc(var(--rpx) * -20) calc(var(--rpx) * 48) rgba(15, 23, 42, 0.18);
+      backdrop-filter: blur(24px);
+      transform: translateY(calc(100% + var(--rpx) * 48));
+      opacity: 0.96;
+      transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease;
+    }
+
+    .map-switcher-sheet--open .map-switcher-sheet__panel {
+      transform: translateY(0);
+      opacity: 1;
+    }
+
+    .map-switcher-sheet__handle {
+      width: calc(var(--rpx) * 76);
+      height: calc(var(--rpx) * 8);
+      margin: 0 auto;
+      border-radius: 999px;
+      background: rgba(100, 116, 139, 0.22);
+      flex-shrink: 0;
+    }
+
+    .map-switcher-sheet__header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: calc(var(--rpx) * 20);
+      margin-top: calc(var(--rpx) * 22);
+      flex-shrink: 0;
+    }
+
+    .map-switcher-sheet__header-main {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .map-switcher-sheet__eyebrow {
+      display: block;
+      font-size: calc(var(--rpx) * 20);
+      line-height: 1.2;
+      color: #64748b;
+    }
+
+    .map-switcher-sheet__title {
+      display: block;
+      margin-top: calc(var(--rpx) * 8);
+      font-size: calc(var(--rpx) * 36);
+      line-height: 1.2;
+      font-weight: 700;
+      color: #0f172a;
+    }
+
+    .map-switcher-sheet__desc {
+      display: block;
+      margin-top: calc(var(--rpx) * 10);
+      font-size: calc(var(--rpx) * 22);
+      line-height: 1.5;
+      color: #475569;
+    }
+
+    .map-switcher-sheet__status {
+      flex-shrink: 0;
+      min-width: calc(var(--rpx) * 96);
+      height: calc(var(--rpx) * 44);
+      padding: 0 calc(var(--rpx) * 18);
+      border-radius: 999px;
+      background: rgba(59, 130, 246, 0.12);
+      color: #2563eb;
+      font-size: calc(var(--rpx) * 18);
+      line-height: calc(var(--rpx) * 44);
+      text-align: center;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .map-switcher-sheet__list {
+      min-height: 0;
+      flex: 1;
+      margin-top: calc(var(--rpx) * 28);
+      overflow: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .map-switcher-sheet__list::-webkit-scrollbar {
+      display: none;
+    }
+
+    .map-switcher-sheet__item {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: calc(var(--rpx) * 18);
+      margin-bottom: calc(var(--rpx) * 14);
+      padding: calc(var(--rpx) * 22) calc(var(--rpx) * 24);
+      border-radius: calc(var(--rpx) * 28);
+      background: rgba(255, 255, 255, 0.78);
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.5);
+      transition: transform 180ms ease, box-shadow 180ms ease, background 180ms ease, opacity 180ms ease;
+      text-align: left;
+    }
+
+    .map-switcher-sheet__item:active {
+      transform: scale(0.985);
+    }
+
+    .map-switcher-sheet__item--active {
+      background: linear-gradient(135deg, #0f172a 0%, #334155 100%);
+      box-shadow: 0 calc(var(--rpx) * 18) calc(var(--rpx) * 34) rgba(15, 23, 42, 0.18);
+    }
+
+    .map-switcher-sheet__item--coming-soon {
+      background: rgba(239, 246, 255, 0.9);
+      box-shadow: inset 0 0 0 1px rgba(147, 197, 253, 0.54);
+    }
+
+    .map-switcher-sheet__item--active.map-switcher-sheet__item--coming-soon {
+      background: linear-gradient(135deg, #1e3a8a 0%, #2563eb 100%);
+      box-shadow: 0 calc(var(--rpx) * 18) calc(var(--rpx) * 34) rgba(37, 99, 235, 0.26);
+    }
+
+    .map-switcher-sheet__item--disabled {
+      pointer-events: none;
+      opacity: 0.72;
+    }
+
+    .map-switcher-sheet__item-main {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .map-switcher-sheet__item-name {
+      display: block;
+      font-size: calc(var(--rpx) * 28);
+      line-height: 1.25;
+      font-weight: 600;
+      color: #0f172a;
+    }
+
+    .map-switcher-sheet__item-sub {
+      display: block;
+      margin-top: calc(var(--rpx) * 8);
+      font-size: calc(var(--rpx) * 20);
+      line-height: 1.5;
+      color: #64748b;
+    }
+
+    .map-switcher-sheet__item--active .map-switcher-sheet__item-name,
+    .map-switcher-sheet__item--active .map-switcher-sheet__item-sub {
+      color: #f8fafc;
+    }
+
+    .map-switcher-sheet__item--active .map-switcher-sheet__item-sub {
+      color: rgba(248, 250, 252, 0.78);
+    }
+
+    .map-switcher-sheet__item-tag {
+      flex-shrink: 0;
+      min-width: calc(var(--rpx) * 132);
+      height: calc(var(--rpx) * 44);
+      padding: 0 calc(var(--rpx) * 18);
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.06);
+      font-size: calc(var(--rpx) * 18);
+      line-height: calc(var(--rpx) * 44);
+      text-align: center;
+      color: #334155;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .map-switcher-sheet__item--coming-soon .map-switcher-sheet__item-tag {
+      background: rgba(37, 99, 235, 0.1);
+      color: #1d4ed8;
+    }
+
+    .map-switcher-sheet__item--active .map-switcher-sheet__item-tag {
+      background: rgba(255, 255, 255, 0.14);
+      color: #f8fafc;
+    }
+
+    .floating-actions {
+      position: absolute;
+      right: calc(var(--rpx) * 24);
+      top: calc(var(--safe-top) + var(--rpx) * 154);
+      z-index: 30;
+      display: flex;
+      flex-direction: column;
+      gap: calc(var(--rpx) * 18);
+      align-items: center;
+    }
+
+    .action-btn {
+      width: calc(var(--rpx) * 88);
+      height: calc(var(--rpx) * 88);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: calc(var(--rpx) * 28);
+      background: rgba(248, 250, 252, 0.92);
+      box-shadow: 0 calc(var(--rpx) * 16) calc(var(--rpx) * 38) rgba(15, 23, 42, 0.14);
+      backdrop-filter: blur(18px);
+      transition: transform 180ms ease, box-shadow 180ms ease;
+    }
+
+    .action-btn:active {
+      transform: scale(0.94);
+      box-shadow: 0 calc(var(--rpx) * 10) calc(var(--rpx) * 22) rgba(15, 23, 42, 0.12);
+    }
+
+    .action-icon {
+      font-size: calc(var(--rpx) * 36);
+      color: #0f172a;
+      font-weight: 600;
+      line-height: 1;
+    }
+
+    .zoom-indicator {
+      min-width: calc(var(--rpx) * 88);
+      padding: calc(var(--rpx) * 12) calc(var(--rpx) * 14);
+      border-radius: calc(var(--rpx) * 22);
+      background: rgba(248, 250, 252, 0.86);
+      box-shadow: 0 calc(var(--rpx) * 12) calc(var(--rpx) * 28) rgba(15, 23, 42, 0.1);
+      text-align: center;
+      font-size: calc(var(--rpx) * 20);
+      font-weight: 600;
+      color: #334155;
+      backdrop-filter: blur(16px);
+    }
+
+    .sos-fab {
+      position: absolute;
+      right: calc(var(--rpx) * 30);
+      top: calc(var(--safe-top) + var(--rpx) * 544);
+      z-index: 32;
+      width: calc(var(--rpx) * 156);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: calc(var(--rpx) * 14);
+    }
+
+    .sos-fab__pulse,
+    .sos-fab__backdrop,
+    .sos-fab__progress {
+      position: absolute;
+      left: 50%;
+      top: calc(var(--rpx) * 58);
+      transform: translate(-50%, -50%);
+      border-radius: 50%;
+    }
+
+    .sos-fab__pulse {
+      width: calc(var(--rpx) * 146);
+      height: calc(var(--rpx) * 146);
+      background: rgba(255, 77, 79, 0.2);
+      filter: blur(4px);
+      animation: sos-pulse 2.2s ease-in-out infinite;
+    }
+
+    .sos-fab__pulse--pressing {
+      animation-duration: 1.1s;
+    }
+
+    .sos-fab__backdrop {
+      width: calc(var(--rpx) * 126);
+      height: calc(var(--rpx) * 126);
+      background: rgba(255, 255, 255, 0.16);
+      box-shadow: 0 calc(var(--rpx) * 18) calc(var(--rpx) * 38) rgba(15, 23, 42, 0.18);
+      backdrop-filter: blur(10px);
+    }
+
+    .sos-fab__progress {
+      width: calc(var(--rpx) * 116);
+      height: calc(var(--rpx) * 116);
+      padding: calc(var(--rpx) * 8);
+      box-shadow: 0 calc(var(--rpx) * 12) calc(var(--rpx) * 30) rgba(255, 77, 79, 0.28);
+      background: conic-gradient(#ffffff 0deg 0deg, rgba(255, 255, 255, 0.18) 0deg 360deg);
+    }
+
+    .sos-fab__button {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 50%;
+      background: linear-gradient(180deg, #ff6b6d 0%, #ff4d4f 100%);
+      box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.28), 0 calc(var(--rpx) * 12) calc(var(--rpx) * 22) rgba(185, 28, 28, 0.34);
+      transition: transform 160ms ease, box-shadow 160ms ease, background 160ms ease;
+      touch-action: none;
+    }
+
+    .sos-fab__button--pressing {
+      transform: scale(0.96);
+      background: linear-gradient(180deg, #ff5759 0%, #f63b3d 100%);
+      box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.24), 0 calc(var(--rpx) * 10) calc(var(--rpx) * 18) rgba(185, 28, 28, 0.28);
+    }
+
+    .sos-fab__label {
+      color: #ffffff;
+      font-size: calc(var(--rpx) * 34);
+      line-height: 1;
+      font-weight: 800;
+      letter-spacing: calc(var(--rpx) * 2);
+    }
+
+    .sos-fab__hint {
+      position: relative;
+      margin-top: calc(var(--rpx) * 128);
+      padding: calc(var(--rpx) * 10) calc(var(--rpx) * 16);
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.76);
+      color: #f8fafc;
+      font-size: calc(var(--rpx) * 20);
+      line-height: 1.2;
+      font-weight: 600;
+      white-space: nowrap;
+      box-shadow: 0 calc(var(--rpx) * 10) calc(var(--rpx) * 24) rgba(15, 23, 42, 0.2);
+    }
+
+    .sos-fab__hint--pressing {
+      background: rgba(185, 28, 28, 0.88);
+    }
+
+    .sos-confirm {
+      position: absolute;
+      inset: 0;
+      z-index: 42;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: calc(var(--rpx) * 36);
+    }
+
+    .sos-confirm[hidden] {
+      display: none;
+    }
+
+    .sos-confirm__mask {
+      position: absolute;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.7);
+      backdrop-filter: blur(10px);
+    }
+
+    .sos-confirm__panel {
+      position: relative;
+      width: 100%;
+      padding: calc(var(--rpx) * 40) calc(var(--rpx) * 36) calc(var(--rpx) * 34);
+      border-radius: calc(var(--rpx) * 36);
+      background: linear-gradient(180deg, rgba(16, 24, 40, 0.98) 0%, rgba(30, 41, 59, 0.98) 100%);
+      box-shadow: 0 calc(var(--rpx) * 28) calc(var(--rpx) * 60) rgba(15, 23, 42, 0.34);
+    }
+
+    .sos-confirm__eyebrow {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: calc(var(--rpx) * 156);
+      height: calc(var(--rpx) * 48);
+      padding: 0 calc(var(--rpx) * 18);
+      border-radius: 999px;
+      background: rgba(255, 77, 79, 0.18);
+      color: #fecaca;
+      font-size: calc(var(--rpx) * 20);
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .sos-confirm__title {
+      display: block;
+      margin-top: calc(var(--rpx) * 24);
+      color: #ffffff;
+      font-size: calc(var(--rpx) * 42);
+      line-height: 1.25;
+      font-weight: 800;
+    }
+
+    .sos-confirm__desc {
+      display: block;
+      margin-top: calc(var(--rpx) * 18);
+      color: rgba(248, 250, 252, 0.84);
+      font-size: calc(var(--rpx) * 26);
+      line-height: 1.7;
+    }
+
+    .sos-confirm__actions {
+      display: flex;
+      gap: calc(var(--rpx) * 18);
+      margin-top: calc(var(--rpx) * 34);
+    }
+
+    .sos-confirm__action {
+      flex: 1;
+      height: calc(var(--rpx) * 96);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: calc(var(--rpx) * 28);
+      font-size: calc(var(--rpx) * 28);
+      font-weight: 700;
+    }
+
+    .sos-confirm__action--ghost {
+      background: rgba(255, 255, 255, 0.08);
+      color: #ffffff;
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16);
+    }
+
+    .sos-confirm__action--danger {
+      background: linear-gradient(180deg, #ff6b6d 0%, #ff4d4f 100%);
+      color: #ffffff;
+      box-shadow: 0 calc(var(--rpx) * 16) calc(var(--rpx) * 28) rgba(185, 28, 28, 0.32);
+    }
+
+    .relocate-fab {
+      position: absolute;
+      left: 50%;
+      bottom: calc(var(--safe-bottom) + var(--rpx) * 20);
+      z-index: 31;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: calc(var(--rpx) * 14);
+      min-width: calc(var(--rpx) * 204);
+      max-width: calc(var(--frame-width) - var(--rpx) * 48);
+      height: calc(var(--rpx) * 88);
+      padding: 0 calc(var(--rpx) * 28) 0 calc(var(--rpx) * 22);
+      transform: translateX(-50%);
+      border-radius: 999px;
+      background: rgba(248, 250, 252, 0.92);
+      box-shadow: 0 calc(var(--rpx) * 18) calc(var(--rpx) * 42) rgba(15, 23, 42, 0.16);
+      backdrop-filter: blur(18px);
+      transition: transform 180ms ease, box-shadow 180ms ease;
+    }
+
+    .relocate-fab:active {
+      transform: translateX(-50%) scale(0.97);
+      box-shadow: 0 calc(var(--rpx) * 12) calc(var(--rpx) * 28) rgba(15, 23, 42, 0.14);
+    }
+
+    .relocate-fab__icon {
+      width: calc(var(--rpx) * 52);
+      height: calc(var(--rpx) * 52);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      border-radius: calc(var(--rpx) * 18);
+      background: linear-gradient(135deg, #0f172a 0%, #334155 100%);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24);
+    }
+
+    .relocate-fab__icon-text {
+      color: #f8fafc;
+      font-size: calc(var(--rpx) * 26);
+      line-height: 1;
+      font-weight: 700;
+    }
+
+    .relocate-fab__label {
+      min-width: 0;
+      color: #0f172a;
+      font-size: calc(var(--rpx) * 24);
+      line-height: 1.2;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .skier-center {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: calc(var(--rpx) * 152);
+      height: calc(var(--rpx) * 152);
+      transform: translate(-50%, -50%);
+      z-index: 28;
+      pointer-events: none;
+    }
+
+    .skier-center__ring {
+      position: absolute;
+      inset: calc(var(--rpx) * 12);
+      border-radius: 50%;
+      border: 3px solid rgba(255, 255, 255, 0.76);
+      background: rgba(255, 255, 255, 0.12);
+      box-shadow: 0 0 0 calc(var(--rpx) * 12) rgba(255, 255, 255, 0.12);
+      backdrop-filter: blur(10px);
+    }
+
+    .skier-center__arrow {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: calc(var(--rpx) * 12);
+      height: calc(var(--rpx) * 70);
+      transform-origin: 50% 100%;
+      transform: translate(-50%, -100%);
+    }
+
+    .skier-center__arrow-line {
+      position: absolute;
+      left: 50%;
+      bottom: calc(var(--rpx) * 12);
+      width: calc(var(--rpx) * 6);
+      height: calc(var(--rpx) * 38);
+      transform: translateX(-50%);
+      border-radius: 999px;
+      background: linear-gradient(180deg, #111827 0%, #475569 100%);
+    }
+
+    .skier-center__arrow-head {
+      position: absolute;
+      left: 50%;
+      top: 0;
+      width: 0;
+      height: 0;
+      transform: translateX(-50%);
+      border-left: calc(var(--rpx) * 14) solid transparent;
+      border-right: calc(var(--rpx) * 14) solid transparent;
+      border-bottom: calc(var(--rpx) * 24) solid #334155;
+    }
+
+    .skier-center__badge {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: calc(var(--rpx) * 64);
+      height: calc(var(--rpx) * 64);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transform: translate(-50%, -50%);
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.96);
+      box-shadow: 0 calc(var(--rpx) * 12) calc(var(--rpx) * 24) rgba(15, 23, 42, 0.18);
+    }
+
+    .skier-center__icon {
+      font-size: calc(var(--rpx) * 34);
+      line-height: 1;
+    }
+
+    .skier-center__label {
+      position: absolute;
+      left: 50%;
+      top: calc(100% + var(--rpx) * 8);
+      padding: calc(var(--rpx) * 8) calc(var(--rpx) * 16);
+      transform: translateX(-50%);
+      border-radius: 999px;
+      background: rgba(248, 250, 252, 0.94);
+      box-shadow: 0 calc(var(--rpx) * 10) calc(var(--rpx) * 24) rgba(15, 23, 42, 0.12);
+      font-size: calc(var(--rpx) * 20);
+      font-weight: 600;
+      color: #0f172a;
+      white-space: nowrap;
+    }
+
+    .toast-stack {
+      position: absolute;
+      left: 50%;
+      bottom: calc(var(--safe-bottom) + var(--rpx) * 132);
+      transform: translateX(-50%);
+      z-index: 60;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      pointer-events: none;
+    }
+
+    .toast {
+      min-width: max-content;
+      max-width: calc(var(--frame-width) - var(--rpx) * 48);
+      padding: 10px 14px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.82);
+      color: #f8fafc;
+      font-size: 14px;
+      line-height: 1.3;
+      box-shadow: 0 12px 28px rgba(15, 23, 42, 0.18);
+      backdrop-filter: blur(10px);
+      opacity: 0;
+      transform: translateY(8px) scale(0.98);
+      transition: opacity 180ms ease, transform 180ms ease;
+      text-align: center;
+    }
+
+    .toast--visible {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+
+    @keyframes sos-pulse {
+      0%,
+      100% {
+        opacity: 0.38;
+        transform: translate(-50%, -50%) scale(0.92);
+      }
+
+      50% {
+        opacity: 0.72;
+        transform: translate(-50%, -50%) scale(1.08);
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <main class="page">
+      <section id="planMap" class="plan-map" aria-label="雪场地图">
+        <div class="plan-map__wash"></div>
+        <div id="planMapScene" class="plan-map__scene">
+          <div id="mapLayers"></div>
+        </div>
+        <div class="plan-map__vignette"></div>
+      </section>
+
+      <div class="map-switcher">
+        <button id="switcherTrigger" class="map-switcher__trigger" type="button" aria-haspopup="dialog" aria-expanded="false">
+          <span class="map-switcher__trigger-icon" aria-hidden="true">
+            <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path d="M10 48L24.5 24L32.5 35L38 28L54 48" stroke="#F8FAFC" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"></path>
+              <path d="M18 48L27 34L33.5 44L38.5 38L46 48" fill="#E2E8F0"></path>
+              <circle cx="45" cy="18" r="5" fill="#BFDBFE"></circle>
+            </svg>
+          </span>
+          <span class="map-switcher__trigger-meta">
+            <span id="currentResortShortName" class="map-switcher__trigger-name"></span>
+          </span>
+          <span id="switchAction" class="map-switcher__trigger-action"></span>
+        </button>
+      </div>
+
+      <div id="switcherSheet" class="map-switcher-sheet" aria-hidden="true">
+        <div class="map-switcher-sheet__mask" data-close-sheet="true"></div>
+        <section class="map-switcher-sheet__panel" role="dialog" aria-modal="true" aria-label="切换雪场">
+          <div class="map-switcher-sheet__handle"></div>
+          <div class="map-switcher-sheet__header">
+            <div class="map-switcher-sheet__header-main">
+              <span class="map-switcher-sheet__eyebrow">切换雪场</span>
+              <span id="sheetTitle" class="map-switcher-sheet__title"></span>
+              <span id="sheetDesc" class="map-switcher-sheet__desc"></span>
+            </div>
+            <span id="sheetStatus" class="map-switcher-sheet__status" hidden>切换中</span>
+          </div>
+          <div id="resortList" class="map-switcher-sheet__list"></div>
+        </section>
+      </div>
+
+      <div class="floating-actions" aria-label="地图缩放控制">
+        <button id="zoomInBtn" class="action-btn" type="button" aria-label="放大地图">
+          <span class="action-icon">＋</span>
+        </button>
+        <div id="zoomIndicator" class="zoom-indicator"></div>
+        <button id="zoomOutBtn" class="action-btn" type="button" aria-label="缩小地图">
+          <span class="action-icon">－</span>
+        </button>
+      </div>
+
+      <div class="sos-fab" aria-label="SOS 报警">
+        <div id="sosPulse" class="sos-fab__pulse"></div>
+        <div class="sos-fab__backdrop"></div>
+        <div id="sosProgress" class="sos-fab__progress">
+          <button id="sosButton" class="sos-fab__button" type="button" aria-label="长按 3 秒报警">
+            <span class="sos-fab__label">SOS</span>
+          </button>
+        </div>
+        <span id="sosHint" class="sos-fab__hint"></span>
+      </div>
+
+      <div id="sosConfirm" class="sos-confirm" hidden>
+        <div class="sos-confirm__mask" data-close-sos="true"></div>
+        <section class="sos-confirm__panel" role="dialog" aria-modal="true" aria-label="SOS 报警确认">
+          <span class="sos-confirm__eyebrow">SOS 报警确认</span>
+          <span class="sos-confirm__title">确认立即呼叫救援？</span>
+          <span class="sos-confirm__desc">系统将拨打 <span id="modalPhone"></span>。请仅在雪崩、受伤、迷失或其他紧急情况下使用。</span>
+          <div class="sos-confirm__actions">
+            <button id="cancelSosBtn" class="sos-confirm__action sos-confirm__action--ghost" type="button">取消</button>
+            <button id="confirmSosBtn" class="sos-confirm__action sos-confirm__action--danger" type="button">立即拨打</button>
+          </div>
+        </section>
+      </div>
+
+      <button id="locateBtn" class="relocate-fab" type="button" aria-label="重新定位">
+        <span class="relocate-fab__icon" aria-hidden="true">
+          <span class="relocate-fab__icon-text">↺</span>
+        </span>
+        <span class="relocate-fab__label">重新定位</span>
+      </button>
+
+      <div class="skier-center" aria-hidden="true">
+        <div class="skier-center__ring"></div>
+        <div class="skier-center__arrow">
+          <div class="skier-center__arrow-line"></div>
+          <div class="skier-center__arrow-head"></div>
+        </div>
+        <div class="skier-center__badge">
+          <span class="skier-center__icon">⛷</span>
+        </div>
+        <span id="anchorLabel" class="skier-center__label"></span>
+      </div>
+
+      <div id="toastStack" class="toast-stack" aria-live="polite" aria-atomic="true"></div>
+    </main>
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      const BASE_MAP_SRC = 'https://oyjhminiapp-1412433476.cos.ap-guangzhou.myqcloud.com/Gemini_Generated_Image_56kgr356kgr356kg.png';
+      const DEFAULT_RESORT_KEY = 'beidahu';
+      const LAYER_SWITCH_DURATION = 260;
+      const ZOOM_STEPS = [1.24, 1.42, 1.62, 1.84, 2.08, 2.24, 2.42, 2.62, 2.84];
+      const MIN_ZOOM = ZOOM_STEPS[0];
+      const MAX_ZOOM = ZOOM_STEPS[ZOOM_STEPS.length - 1];
+      const GESTURE_ZOOM_MIN_DELTA = 0.01;
+      const SOS_HOLD_DURATION = 3000;
+      const SOS_PROGRESS_INTERVAL = 60;
+      const SOS_TOUCH_TOLERANCE_RPX = 28;
+      const SOS_PHONE_NUMBER = '110';
+      const SOS_PROGRESS_TRACK_COLOR = 'rgba(255, 255, 255, 0.18)';
+      const HEADING_UPDATE_STEP = 2;
+      const DEFAULT_ANCHOR_POINT = { x: 50, y: 50 };
+      const LAYER_DATA_FIELDS = [
+        'reliefPatches',
+        'forestPatches',
+        'ridgeLines',
+        'liftLines',
+        'stationNodes',
+        'trailRuns',
+        'planRegions'
+      ];
+
+      function createSceneTransform(zoom, heading) {
+        return `translate(-50%, -50%) rotate(${-heading}deg) scale(${zoom})`;
+      }
+
+      function createContentTransform(point) {
+        return `translate(${50 - point.x}%, ${50 - point.y}%)`;
+      }
+
+      function normalizeHeading(heading) {
+        return Math.round(((heading % 360) + 360) % 360);
+      }
+
+      function getHeadingDelta(nextHeading, prevHeading) {
+        const diff = Math.abs(nextHeading - prevHeading) % 360;
+        return diff > 180 ? 360 - diff : diff;
+      }
+
+      function createEmptyLayerData() {
+        return {
+          reliefPatches: [],
+          forestPatches: [],
+          ridgeLines: [],
+          liftLines: [],
+          stationNodes: [],
+          trailRuns: [],
+          planRegions: []
+        };
+      }
+
+      function cloneAnchorPoint(point) {
+        return {
+          x: point && typeof point.x === 'number' ? point.x : DEFAULT_ANCHOR_POINT.x,
+          y: point && typeof point.y === 'number' ? point.y : DEFAULT_ANCHOR_POINT.y
+        };
+      }
+
+      function cloneLayerData(layerData) {
+        const nextLayerData = createEmptyLayerData();
+
+        LAYER_DATA_FIELDS.forEach((field) => {
+          const items = layerData && Array.isArray(layerData[field]) ? layerData[field] : [];
+          nextLayerData[field] = items.slice();
+        });
+
+        return nextLayerData;
+      }
+
+      function createResortConfig(config) {
+        const hasBaseMap = !!config.baseMapSrc;
+
+        return {
+          id: config.id,
+          name: config.name,
+          shortName: config.shortName || config.name,
+          subtitle: config.subtitle || '',
+          anchorLabel: config.anchorLabel || '地图中心',
+          heading: typeof config.heading === 'number' ? config.heading : 0,
+          defaultZoomIndex: typeof config.defaultZoomIndex === 'number' ? config.defaultZoomIndex : 0,
+          anchorPoint: cloneAnchorPoint(config.anchorPoint),
+          baseMapSrc: config.baseMapSrc || '',
+          status: config.status || (hasBaseMap ? 'available' : 'coming-soon'),
+          statusLabel: config.statusLabel || (hasBaseMap ? '已导入' : 'Coming Soon'),
+          placeholderTag: config.placeholderTag || (hasBaseMap ? '地图已就绪' : 'Coming Soon'),
+          placeholderTitle: config.placeholderTitle || (hasBaseMap ? `${config.name} 图层待接入` : config.name),
+          placeholderDescription: config.placeholderDescription || (hasBaseMap
+            ? '切换界面已就绪，后续可直接接入底图、标记与路径数据。'
+            : '该雪场地图正在接入中，敬请期待。'),
+          layerData: cloneLayerData(config.layerData)
+        };
+      }
+
+      function createComingSoonResort(config) {
+        return createResortConfig({
+          heading: 112,
+          defaultZoomIndex: 6,
+          anchorPoint: DEFAULT_ANCHOR_POINT,
+          subtitle: 'Coming Soon',
+          status: 'coming-soon',
+          statusLabel: 'Coming Soon',
+          placeholderTag: 'Coming Soon',
+          placeholderTitle: config.name,
+          placeholderDescription: '该雪场地图正在接入中，敬请期待。',
+          layerData: createEmptyLayerData(),
+          ...config
+        });
+      }
+
+      const RESORTS = {
+        beidahu: createResortConfig({
+          id: 'beidahu',
+          name: '🇨🇳 北大湖滑雪场',
+          shortName: '🇨🇳 北大湖',
+          subtitle: '分叉路口定位视角',
+          anchorLabel: '分叉路口',
+          heading: 112,
+          defaultZoomIndex: 6,
+          anchorPoint: { x: 47.2, y: 52.4 },
+          baseMapSrc: BASE_MAP_SRC,
+          layerData: createEmptyLayerData()
+        }),
+        hakuba: createComingSoonResort({
+          id: 'hakuba',
+          name: '🇯🇵 Hakuba Valley',
+          shortName: '🇯🇵 Hakuba Valley'
+        }),
+        niseko: createComingSoonResort({
+          id: 'niseko',
+          name: '🇯🇵 Niseko United',
+          shortName: '🇯🇵 Niseko United'
+        }),
+        chamonix: createComingSoonResort({
+          id: 'chamonix',
+          name: '🇫🇷 Chamonix Mont-Blanc',
+          shortName: '🇫🇷 Chamonix Mont-Blanc'
+        }),
+        'jackson-hole': createComingSoonResort({
+          id: 'jackson-hole',
+          name: '🇺🇸 Jackson Hole Mountain Resort',
+          shortName: '🇺🇸 Jackson Hole Mountain Resort'
+        }),
+        'sunshine-village': createComingSoonResort({
+          id: 'sunshine-village',
+          name: '🇨🇦 Sunshine Village',
+          shortName: '🇨🇦 Sunshine Village'
+        }),
+        zermatt: createComingSoonResort({
+          id: 'zermatt',
+          name: '🇨🇭 Zermatt',
+          shortName: '🇨🇭 Zermatt'
+        }),
+        'st-anton': createComingSoonResort({
+          id: 'st-anton',
+          name: '🇦🇹 St. Anton am Arlberg',
+          shortName: '🇦🇹 St. Anton am Arlberg'
+        }),
+        'tignes-val-disere': createComingSoonResort({
+          id: 'tignes-val-disere',
+          name: '🇫🇷 Tignes/Val d’Isère',
+          shortName: '🇫🇷 Tignes/Val d’Isère'
+        }),
+        'engelberg-titlis': createComingSoonResort({
+          id: 'engelberg-titlis',
+          name: '🇨🇭 Engelberg (Titlis)',
+          shortName: '🇨🇭 Engelberg (Titlis)'
+        }),
+        telluride: createComingSoonResort({
+          id: 'telluride',
+          name: '🇺🇸 Telluride Ski Resort',
+          shortName: '🇺🇸 Telluride Ski Resort'
+        }),
+        revelstoke: createComingSoonResort({
+          id: 'revelstoke',
+          name: '🇨🇦 Revelstoke Mountain Resort',
+          shortName: '🇨🇦 Revelstoke Mountain Resort'
+        }),
+        courmayeur: createComingSoonResort({
+          id: 'courmayeur',
+          name: '🇮🇹 Courmayeur (Mont Blanc South)',
+          shortName: '🇮🇹 Courmayeur (Mont Blanc South)'
+        })
+      };
+
+      const RESORT_OPTIONS = Object.keys(RESORTS).map((key) => {
+        const resort = RESORTS[key];
+        return {
+          id: resort.id,
+          name: resort.name,
+          shortName: resort.shortName,
+          subtitle: resort.subtitle,
+          status: resort.status,
+          statusLabel: resort.statusLabel
+        };
+      });
+
+      function getResortConfig(resortKey) {
+        return RESORTS[resortKey] || RESORTS[DEFAULT_RESORT_KEY];
+      }
+
+      function clampZoomIndex(index) {
+        return Math.max(0, Math.min(index, ZOOM_STEPS.length - 1));
+      }
+
+      function clampZoom(zoom) {
+        if (typeof zoom !== 'number' || Number.isNaN(zoom)) {
+          return MIN_ZOOM;
+        }
+
+        return Math.max(MIN_ZOOM, Math.min(zoom, MAX_ZOOM));
+      }
+
+      function getNearestZoomIndex(zoom) {
+        const safeZoom = clampZoom(zoom);
+        let nearestIndex = 0;
+
+        for (let index = 1; index < ZOOM_STEPS.length; index += 1) {
+          if (Math.abs(ZOOM_STEPS[index] - safeZoom) < Math.abs(ZOOM_STEPS[nearestIndex] - safeZoom)) {
+            nearestIndex = index;
+          }
+        }
+
+        return nearestIndex;
+      }
+
+      function getTouchDistance(touches) {
+        if (!Array.isArray(touches) || touches.length < 2) {
+          return 0;
+        }
+
+        const firstTouch = touches[0];
+        const secondTouch = touches[1];
+        const deltaX = secondTouch.pageX - firstTouch.pageX;
+        const deltaY = secondTouch.pageY - firstTouch.pageY;
+
+        return Math.sqrt(deltaX * deltaX + deltaY * deltaY);
+      }
+
+      function createSosProgressStyle(progress) {
+        const safeProgress = Math.max(0, Math.min(progress, 1));
+        const progressDeg = Math.round(safeProgress * 360);
+        return `conic-gradient(#ffffff 0deg ${progressDeg}deg, ${SOS_PROGRESS_TRACK_COLOR} ${progressDeg}deg 360deg)`;
+      }
+
+      function createRenderLayer(resortKey, layerState, slot, overrides) {
+        const resort = getResortConfig(resortKey);
+        const nextLayerData = cloneLayerData(resort.layerData);
+
+        return {
+          id: slot,
+          slot,
+          resortKey: resort.id,
+          state: layerState,
+          name: resort.name,
+          status: resort.status,
+          statusLabel: resort.statusLabel,
+          baseMapSrc: resort.baseMapSrc,
+          placeholderTag: resort.placeholderTag,
+          placeholderTitle: resort.placeholderTitle,
+          placeholderDescription: resort.placeholderDescription,
+          ...nextLayerData,
+          ...(overrides || {})
+        };
+      }
+
+      function createSceneData(resortKey, options) {
+        const resort = getResortConfig(resortKey);
+        const zoomIndex = clampZoomIndex(
+          options && typeof options.zoomIndex === 'number'
+            ? options.zoomIndex
+            : resort.defaultZoomIndex
+        );
+        const mapZoom = ZOOM_STEPS[zoomIndex];
+        const heading = options && typeof options.heading === 'number'
+          ? options.heading
+          : resort.heading;
+        const nextLayerData = cloneLayerData(resort.layerData);
+
+        return {
+          currentResortKey: resort.id,
+          currentResortName: resort.name,
+          currentResortShortName: resort.shortName,
+          currentResortStatus: resort.status,
+          currentResortStatusLabel: resort.statusLabel,
+          mapSubtitle: resort.subtitle,
+          currentAnchorLabel: resort.anchorLabel,
+          baseMapSrc: resort.baseMapSrc,
+          heading,
+          mapZoomIndex: zoomIndex,
+          mapZoom,
+          zoomLabel: `${mapZoom.toFixed(2)}x`,
+          contentTransform: createContentTransform(resort.anchorPoint),
+          renderLayers: options && Array.isArray(options.renderLayers) && options.renderLayers.length
+            ? options.renderLayers
+            : [createRenderLayer(resort.id, 'active', 'primary')],
+          isSwitchingResort: !!(options && options.isSwitchingResort),
+          isGestureZooming: false,
+          ...nextLayerData
+        };
+      }
+
+      const INITIAL_RESORT = getResortConfig(DEFAULT_RESORT_KEY);
+      const INITIAL_SCENE_DATA = createSceneData(DEFAULT_RESORT_KEY, {
+        zoomIndex: INITIAL_RESORT.defaultZoomIndex,
+        heading: INITIAL_RESORT.heading,
+        renderLayers: [createRenderLayer(DEFAULT_RESORT_KEY, 'active', 'primary')]
+      });
+
+      const state = {
+        isResortSheetOpen: false,
+        isSosPressing: false,
+        isSosConfirmOpen: false,
+        sosProgress: 0,
+        sosStatusText: '长按 3 秒报警',
+        sosPhoneNumber: SOS_PHONE_NUMBER,
+        resortOptions: RESORT_OPTIONS,
+        ...INITIAL_SCENE_DATA
+      };
+
+      const els = {
+        planMap: document.getElementById('planMap'),
+        planMapScene: document.getElementById('planMapScene'),
+        mapLayers: document.getElementById('mapLayers'),
+        switcherTrigger: document.getElementById('switcherTrigger'),
+        currentResortShortName: document.getElementById('currentResortShortName'),
+        switchAction: document.getElementById('switchAction'),
+        switcherSheet: document.getElementById('switcherSheet'),
+        sheetTitle: document.getElementById('sheetTitle'),
+        sheetDesc: document.getElementById('sheetDesc'),
+        sheetStatus: document.getElementById('sheetStatus'),
+        resortList: document.getElementById('resortList'),
+        zoomIndicator: document.getElementById('zoomIndicator'),
+        zoomInBtn: document.getElementById('zoomInBtn'),
+        zoomOutBtn: document.getElementById('zoomOutBtn'),
+        sosPulse: document.getElementById('sosPulse'),
+        sosProgress: document.getElementById('sosProgress'),
+        sosButton: document.getElementById('sosButton'),
+        sosHint: document.getElementById('sosHint'),
+        sosConfirm: document.getElementById('sosConfirm'),
+        modalPhone: document.getElementById('modalPhone'),
+        cancelSosBtn: document.getElementById('cancelSosBtn'),
+        confirmSosBtn: document.getElementById('confirmSosBtn'),
+        locateBtn: document.getElementById('locateBtn'),
+        anchorLabel: document.getElementById('anchorLabel'),
+        toastStack: document.getElementById('toastStack')
+      };
+
+      let pinchState = null;
+      let layerSwitchTimer = 0;
+      let sosProgressTimer = 0;
+      let sosButtonRect = null;
+      let sosPointerId = null;
+      let sosPressStart = 0;
+      let sosLastVibrationSecond = 0;
+      let sosIgnoreNextTap = false;
+      let pendingResortKey = '';
+      let pendingPreviousResortKey = '';
+      let pendingLayerOverrides = null;
+      let compassListening = false;
+      let compassPermissionAsked = false;
+      let compassErrorShown = false;
+
+      function escapeHtml(value) {
+        return String(value == null ? '' : value).replace(/[&<>"']/g, (char) => ({
+          '&': '&amp;',
+          '<': '&lt;',
+          '>': '&gt;',
+          '"': '&quot;',
+          "'": '&#39;'
+        }[char]));
+      }
+
+      function getSosTouchPadding() {
+        return Math.min(window.innerWidth, 480) / 750 * SOS_TOUCH_TOLERANCE_RPX;
+      }
+
+      function clearLayerSwitchTimer() {
+        if (layerSwitchTimer) {
+          window.clearTimeout(layerSwitchTimer);
+          layerSwitchTimer = 0;
+        }
+      }
+
+      function clearSosProgressTimer() {
+        if (sosProgressTimer) {
+          window.clearInterval(sosProgressTimer);
+          sosProgressTimer = 0;
+        }
+      }
+
+      function refreshSosButtonRect() {
+        sosButtonRect = els.sosButton.getBoundingClientRect();
+      }
+
+      function showToast(message, duration = 1800) {
+        if (!message) {
+          return;
+        }
+
+        const toast = document.createElement('div');
+        toast.className = 'toast';
+        toast.textContent = message;
+        els.toastStack.appendChild(toast);
+
+        requestAnimationFrame(() => {
+          toast.classList.add('toast--visible');
+        });
+
+        window.setTimeout(() => {
+          toast.classList.remove('toast--visible');
+          window.setTimeout(() => {
+            toast.remove();
+          }, 200);
+        }, duration);
+      }
+
+      function syncSceneTransform() {
+        els.planMap.classList.toggle('plan-map--coming-soon', state.currentResortStatus === 'coming-soon');
+        els.planMapScene.style.transform = createSceneTransform(state.mapZoom, state.heading);
+        els.planMapScene.classList.toggle('plan-map__scene--gesture-zooming', state.isGestureZooming);
+      }
+
+      function renderLayer(layer) {
+        const placeholderCardClass = layer.status === 'coming-soon'
+          ? 'plan-map__placeholder-card plan-map__placeholder-card--coming-soon'
+          : 'plan-map__placeholder-card';
+        const placeholderTagClass = layer.status === 'coming-soon'
+          ? 'plan-map__placeholder-tag plan-map__placeholder-tag--coming-soon'
+          : 'plan-map__placeholder-tag';
+
+        return `
+          <div class="plan-map__layer plan-map__layer--${escapeHtml(layer.state)}">
+            <div class="plan-map__content" style="transform: ${state.contentTransform};">
+              ${layer.baseMapSrc
+                ? `<img class="plan-map__base-image" src="${escapeHtml(layer.baseMapSrc)}" alt="${escapeHtml(layer.name)} 地图" data-layer-image="1" data-resort-key="${escapeHtml(layer.resortKey)}" data-layer-state="${escapeHtml(layer.state)}" draggable="false">`
+                : `<div class="plan-map__placeholder">
+                    <div class="${placeholderCardClass}">
+                      <span class="${placeholderTagClass}">${escapeHtml(layer.placeholderTag)}</span>
+                      <span class="plan-map__placeholder-title">${escapeHtml(layer.placeholderTitle)}</span>
+                      <span class="plan-map__placeholder-desc">${escapeHtml(layer.placeholderDescription)}</span>
+                    </div>
+                  </div>`}
+            </div>
+          </div>
+        `;
+      }
+
+      function handleLayerBaseMapLoad(resortKey, layerState) {
+        if (layerState === 'preload' && resortKey === pendingResortKey) {
+          beginLayerTransition(pendingPreviousResortKey, resortKey, pendingLayerOverrides);
+        }
+      }
+
+      function handleLayerBaseMapError(resortKey, layerState) {
+        const resort = getResortConfig(resortKey);
+
+        if (layerState === 'preload' && resortKey === pendingResortKey) {
+          const fallbackOverrides = {
+            baseMapSrc: '',
+            placeholderTitle: `${resort.name} 底图加载失败`,
+            placeholderDescription: '已自动切换为空图层占位，请检查图层资源路径后重试。'
+          };
+
+          showToast('底图加载失败，已显示占位图层');
+          beginLayerTransition(pendingPreviousResortKey, resortKey, fallbackOverrides);
+          return;
+        }
+
+        showToast('底图加载失败，请检查资源路径');
+      }
+
+      function attachLayerImageListeners() {
+        els.mapLayers.querySelectorAll('img[data-layer-image]').forEach((img) => {
+          if (img.dataset.bound === 'true') {
+            return;
+          }
+
+          img.dataset.bound = 'true';
+          const resortKey = img.dataset.resortKey;
+          const layerState = img.dataset.layerState;
+
+          img.addEventListener('load', () => {
+            handleLayerBaseMapLoad(resortKey, layerState);
+          });
+
+          img.addEventListener('error', () => {
+            handleLayerBaseMapError(resortKey, layerState);
+          });
+
+          if (img.complete) {
+            requestAnimationFrame(() => {
+              if (img.naturalWidth > 0) {
+                handleLayerBaseMapLoad(resortKey, layerState);
+              } else {
+                handleLayerBaseMapError(resortKey, layerState);
+              }
+            });
+          }
+        });
+      }
+
+      function syncLayers() {
+        els.mapLayers.innerHTML = state.renderLayers.map(renderLayer).join('');
+        attachLayerImageListeners();
+      }
+
+      function syncSwitcher() {
+        els.currentResortShortName.textContent = state.currentResortShortName;
+        els.switchAction.textContent = state.isSwitchingResort ? '切换中' : '切换';
+        els.switcherTrigger.classList.toggle('map-switcher__trigger--active', state.isResortSheetOpen);
+        els.switcherTrigger.classList.toggle('map-switcher__trigger--disabled', state.isSwitchingResort);
+        els.switcherTrigger.setAttribute('aria-expanded', String(state.isResortSheetOpen));
+      }
+
+      function getSheetDescription() {
+        if (state.isSwitchingResort) {
+          return '正在切换地图图层';
+        }
+
+        if (state.currentResortStatus === 'coming-soon') {
+          return '该雪场地图正在接入中，当前为 Coming Soon 状态';
+        }
+
+        return '选择后立即切换到对应雪场地图';
+      }
+
+      function syncSheet() {
+        els.switcherSheet.classList.toggle('map-switcher-sheet--open', state.isResortSheetOpen);
+        els.switcherSheet.setAttribute('aria-hidden', String(!state.isResortSheetOpen));
+        els.sheetTitle.textContent = state.currentResortName;
+        els.sheetDesc.textContent = getSheetDescription();
+        els.sheetStatus.hidden = !state.isSwitchingResort;
+
+        els.resortList.innerHTML = state.resortOptions.map((item) => {
+          const classes = [
+            'map-switcher-sheet__item',
+            state.currentResortKey === item.id ? 'map-switcher-sheet__item--active' : '',
+            item.status === 'coming-soon' ? 'map-switcher-sheet__item--coming-soon' : '',
+            state.isSwitchingResort ? 'map-switcher-sheet__item--disabled' : ''
+          ].filter(Boolean).join(' ');
+
+          const tag = state.currentResortKey === item.id ? '当前' : item.statusLabel;
+
+          return `
+            <button class="${classes}" type="button" data-resort-key="${escapeHtml(item.id)}">
+              <span class="map-switcher-sheet__item-main">
+                <span class="map-switcher-sheet__item-name">${escapeHtml(item.name)}</span>
+                <span class="map-switcher-sheet__item-sub">${escapeHtml(item.subtitle)}</span>
+              </span>
+              <span class="map-switcher-sheet__item-tag">${escapeHtml(tag)}</span>
+            </button>
+          `;
+        }).join('');
+      }
+
+      function syncZoomIndicator() {
+        els.zoomIndicator.textContent = state.zoomLabel;
+      }
+
+      function syncSosUI() {
+        els.sosPulse.classList.toggle('sos-fab__pulse--pressing', state.isSosPressing);
+        els.sosButton.classList.toggle('sos-fab__button--pressing', state.isSosPressing);
+        els.sosHint.classList.toggle('sos-fab__hint--pressing', state.isSosPressing);
+        els.sosHint.textContent = state.sosStatusText;
+        els.sosProgress.style.background = createSosProgressStyle(state.sosProgress);
+      }
+
+      function syncModal() {
+        els.sosConfirm.hidden = !state.isSosConfirmOpen;
+        els.modalPhone.textContent = state.sosPhoneNumber;
+      }
+
+      function syncSkierCenter() {
+        els.anchorLabel.textContent = state.currentAnchorLabel;
+      }
+
+      function syncAll() {
+        syncSceneTransform();
+        syncLayers();
+        syncSwitcher();
+        syncSheet();
+        syncZoomIndicator();
+        syncSosUI();
+        syncModal();
+        syncSkierCenter();
+      }
+
+      function beginLayerTransition(previousResortKey, nextResortKey, layerOverrides) {
+        if (!previousResortKey || !nextResortKey || pendingResortKey !== nextResortKey) {
+          return;
+        }
+
+        pendingLayerOverrides = layerOverrides || null;
+        state.renderLayers = [
+          createRenderLayer(previousResortKey, 'leave', 'primary'),
+          createRenderLayer(nextResortKey, 'enter', 'secondary', pendingLayerOverrides)
+        ];
+        syncLayers();
+
+        clearLayerSwitchTimer();
+        layerSwitchTimer = window.setTimeout(() => {
+          if (pendingResortKey !== nextResortKey) {
+            return;
+          }
+
+          state.renderLayers = [
+            createRenderLayer(nextResortKey, 'active', 'primary', pendingLayerOverrides)
+          ];
+          state.isSwitchingResort = false;
+          pendingResortKey = '';
+          pendingPreviousResortKey = '';
+          pendingLayerOverrides = null;
+          layerSwitchTimer = 0;
+          syncLayers();
+          syncSwitcher();
+          syncSheet();
+        }, LAYER_SWITCH_DURATION);
+      }
+
+      function toggleResortSheet() {
+        if (state.isSwitchingResort) {
+          return;
+        }
+
+        resetSosPress({ suppressTap: true });
+        closeSosConfirm();
+        state.isResortSheetOpen = !state.isResortSheetOpen;
+        syncSwitcher();
+        syncSheet();
+      }
+
+      function closeResortSheet() {
+        if (!state.isResortSheetOpen) {
+          return;
+        }
+
+        state.isResortSheetOpen = false;
+        syncSwitcher();
+        syncSheet();
+      }
+
+      function closeSosConfirm() {
+        if (!state.isSosConfirmOpen) {
+          return;
+        }
+
+        state.isSosConfirmOpen = false;
+        syncModal();
+      }
+
+      function resetSosPress(options = {}) {
+        if (options.suppressTap) {
+          sosIgnoreNextTap = true;
+        }
+
+        clearSosProgressTimer();
+        sosPressStart = 0;
+        sosLastVibrationSecond = 0;
+        sosPointerId = null;
+
+        if (!state.isSosPressing && !state.sosProgress) {
+          return;
+        }
+
+        state.isSosPressing = false;
+        state.sosProgress = 0;
+        state.sosStatusText = '长按 3 秒报警';
+        syncSosUI();
+      }
+
+      function vibrate(pattern) {
+        if (navigator.vibrate) {
+          navigator.vibrate(pattern);
+        }
+      }
+
+      async function ensureCompassListening(fromGesture = false) {
+        if (compassListening) {
+          return;
+        }
+
+        const OrientationEvent = window.DeviceOrientationEvent;
+
+        if (!OrientationEvent) {
+          if (fromGesture && !compassErrorShown) {
+            compassErrorShown = true;
+            showToast('设备暂不支持罗盘');
+          }
+          return;
+        }
+
+        if (typeof OrientationEvent.requestPermission === 'function') {
+          if (!fromGesture || compassPermissionAsked) {
+            return;
+          }
+
+          compassPermissionAsked = true;
+
+          try {
+            const permission = await OrientationEvent.requestPermission();
+            if (permission !== 'granted') {
+              showToast('罗盘权限未开启');
+              return;
+            }
+          } catch (error) {
+            showToast('无法开启罗盘权限');
+            return;
+          }
+        }
+
+        window.addEventListener('deviceorientation', handleDeviceOrientation, true);
+        compassListening = true;
+      }
+
+      function handleDeviceOrientation(event) {
+        let direction = null;
+
+        if (typeof event.webkitCompassHeading === 'number') {
+          direction = event.webkitCompassHeading;
+        } else if (typeof event.alpha === 'number') {
+          direction = 360 - event.alpha;
+        }
+
+        if (typeof direction !== 'number' || Number.isNaN(direction)) {
+          return;
+        }
+
+        const nextHeading = normalizeHeading(direction);
+        if (getHeadingDelta(nextHeading, state.heading) < HEADING_UPDATE_STEP) {
+          return;
+        }
+
+        state.heading = nextHeading;
+        syncSceneTransform();
+      }
+
+      function applyZoomValue(nextZoom, heading, options = {}) {
+        const safeZoom = clampZoom(nextZoom);
+        const nextHeading = typeof heading === 'number' ? heading : state.heading;
+        const nextZoomIndex = getNearestZoomIndex(safeZoom);
+        const isGestureZooming = !!options.isGestureZooming;
+
+        if (
+          Math.abs(safeZoom - state.mapZoom) < 0.001
+          && nextHeading === state.heading
+          && nextZoomIndex === state.mapZoomIndex
+          && isGestureZooming === state.isGestureZooming
+        ) {
+          return;
+        }
+
+        state.heading = nextHeading;
+        state.mapZoom = safeZoom;
+        state.mapZoomIndex = nextZoomIndex;
+        state.zoomLabel = `${safeZoom.toFixed(2)}x`;
+        state.isGestureZooming = isGestureZooming;
+        syncSceneTransform();
+        syncZoomIndicator();
+      }
+
+      function applyZoom(nextIndex, heading) {
+        const safeIndex = clampZoomIndex(nextIndex);
+        const nextZoom = ZOOM_STEPS[safeIndex];
+        applyZoomValue(nextZoom, heading, { isGestureZooming: false });
+      }
+
+      function finishGestureZoom() {
+        pinchState = null;
+
+        if (!state.isGestureZooming) {
+          return;
+        }
+
+        state.isGestureZooming = false;
+        state.mapZoomIndex = getNearestZoomIndex(state.mapZoom);
+        syncSceneTransform();
+        syncZoomIndicator();
+      }
+
+      function switchResort(resortKey) {
+        if (!resortKey || state.isSwitchingResort) {
+          return;
+        }
+
+        resetSosPress({ suppressTap: true });
+        closeSosConfirm();
+
+        if (resortKey === state.currentResortKey) {
+          closeResortSheet();
+          return;
+        }
+
+        const previousResortKey = state.currentResortKey;
+        const nextResort = getResortConfig(resortKey);
+        const renderLayers = [
+          createRenderLayer(previousResortKey, 'active', 'primary'),
+          createRenderLayer(resortKey, nextResort.baseMapSrc ? 'preload' : 'enter', 'secondary')
+        ];
+
+        pendingResortKey = resortKey;
+        pendingPreviousResortKey = previousResortKey;
+        pendingLayerOverrides = null;
+        clearLayerSwitchTimer();
+
+        Object.assign(state, createSceneData(resortKey, {
+          zoomIndex: state.mapZoomIndex,
+          heading: state.heading,
+          renderLayers,
+          isSwitchingResort: true
+        }));
+        state.isResortSheetOpen = false;
+        syncAll();
+
+        if (!nextResort.baseMapSrc) {
+          beginLayerTransition(previousResortKey, resortKey);
+        }
+      }
+
+      function handleLocateTap() {
+        const resort = getResortConfig(state.currentResortKey);
+        const heading = typeof state.heading === 'number' ? state.heading : resort.heading;
+        const locateText = resort.anchorLabel && resort.anchorLabel !== '地图中心'
+          ? `已定位到${resort.anchorLabel}`
+          : '已回到地图中心';
+
+        resetSosPress({ suppressTap: true });
+        closeSosConfirm();
+        finishGestureZoom();
+        applyZoom(resort.defaultZoomIndex, heading);
+        showToast(locateText);
+      }
+
+      function isPointWithinRect(clientX, clientY, rect, padding) {
+        if (!rect) {
+          return false;
+        }
+
+        return clientX >= rect.left - padding
+          && clientX <= rect.right + padding
+          && clientY >= rect.top - padding
+          && clientY <= rect.bottom + padding;
+      }
+
+      function handleSosButtonClick() {
+        if (sosIgnoreNextTap) {
+          sosIgnoreNextTap = false;
+          return;
+        }
+
+        if (state.isSosConfirmOpen || state.isSosPressing) {
+          return;
+        }
+
+        showToast('请长按 3 秒报警');
+      }
+
+      function handleSosPressStart(event) {
+        if (state.isSosConfirmOpen || state.isSwitchingResort) {
+          return;
+        }
+
+        if (event.pointerType === 'mouse' && event.button !== 0) {
+          return;
+        }
+
+        event.preventDefault();
+        ensureCompassListening(true);
+        finishGestureZoom();
+        clearSosProgressTimer();
+        refreshSosButtonRect();
+        sosIgnoreNextTap = false;
+        sosPressStart = Date.now();
+        sosLastVibrationSecond = 0;
+        sosPointerId = typeof event.pointerId === 'number' ? event.pointerId : null;
+
+        if (typeof els.sosButton.setPointerCapture === 'function' && sosPointerId !== null) {
+          try {
+            els.sosButton.setPointerCapture(sosPointerId);
+          } catch (error) {
+          }
+        }
+
+        state.isSosPressing = true;
+        state.sosProgress = 0;
+        state.sosStatusText = '保持按住，松手取消';
+        syncSosUI();
+
+        sosProgressTimer = window.setInterval(() => {
+          if (!sosPressStart) {
+            return;
+          }
+
+          const elapsed = Date.now() - sosPressStart;
+          const progress = Math.max(0, Math.min(elapsed / SOS_HOLD_DURATION, 1));
+          const vibrationSecond = Math.floor(elapsed / 1000);
+
+          if (vibrationSecond > 0 && vibrationSecond > sosLastVibrationSecond && progress < 1) {
+            sosLastVibrationSecond = vibrationSecond;
+            vibrate(40);
+          }
+
+          state.sosProgress = progress;
+          syncSosUI();
+
+          if (progress >= 1) {
+            clearSosProgressTimer();
+            sosPressStart = 0;
+            sosLastVibrationSecond = 0;
+            sosIgnoreNextTap = true;
+            state.isSosPressing = false;
+            state.isSosConfirmOpen = true;
+            state.sosProgress = 0;
+            state.sosStatusText = '长按 3 秒报警';
+            vibrate([120, 60, 180]);
+            syncSosUI();
+            syncModal();
+          }
+        }, SOS_PROGRESS_INTERVAL);
+      }
+
+      function handleSosPressMove(event) {
+        if (!state.isSosPressing) {
+          return;
+        }
+
+        if (sosPointerId !== null && typeof event.pointerId === 'number' && event.pointerId !== sosPointerId) {
+          return;
+        }
+
+        const padding = getSosTouchPadding();
+        if (!isPointWithinRect(event.clientX, event.clientY, sosButtonRect, padding)) {
+          resetSosPress({ suppressTap: true });
+        }
+      }
+
+      function handleSosPressEnd(event) {
+        if (sosPointerId !== null && typeof event.pointerId === 'number' && event.pointerId !== sosPointerId) {
+          return;
+        }
+
+        if (!state.isSosPressing) {
+          sosPointerId = null;
+          return;
+        }
+
+        const pressDuration = sosPressStart ? Date.now() - sosPressStart : 0;
+        resetSosPress({ suppressTap: pressDuration > 220 });
+      }
+
+      function handleSosConfirmCall() {
+        if (!state.sosPhoneNumber) {
+          showToast('请先配置救援电话');
+          return;
+        }
+
+        closeSosConfirm();
+        window.location.href = `tel:${state.sosPhoneNumber}`;
+      }
+
+      function handleMapTouchStart(event) {
+        if (state.isResortSheetOpen || state.isSwitchingResort) {
+          return;
+        }
+
+        ensureCompassListening(true);
+        const touches = Array.from(event.touches || []);
+
+        if (touches.length !== 2) {
+          return;
+        }
+
+        const startDistance = getTouchDistance(touches);
+        if (!startDistance) {
+          return;
+        }
+
+        pinchState = {
+          startDistance,
+          startZoom: state.mapZoom
+        };
+
+        if (!state.isGestureZooming) {
+          state.isGestureZooming = true;
+          syncSceneTransform();
+        }
+      }
+
+      function handleMapTouchMove(event) {
+        if (state.isResortSheetOpen || state.isSwitchingResort) {
+          return;
+        }
+
+        const touches = Array.from(event.touches || []);
+        if (touches.length !== 2) {
+          return;
+        }
+
+        event.preventDefault();
+
+        if (!pinchState) {
+          handleMapTouchStart(event);
+          return;
+        }
+
+        const currentDistance = getTouchDistance(touches);
+        if (!currentDistance || !pinchState.startDistance) {
+          return;
+        }
+
+        const nextZoom = clampZoom(pinchState.startZoom * (currentDistance / pinchState.startDistance));
+        if (Math.abs(nextZoom - state.mapZoom) < GESTURE_ZOOM_MIN_DELTA) {
+          return;
+        }
+
+        applyZoomValue(nextZoom, state.heading, { isGestureZooming: true });
+      }
+
+      function handleMapTouchEnd(event) {
+        const touches = Array.from(event.touches || []);
+
+        if (touches.length >= 2) {
+          pinchState = {
+            startDistance: getTouchDistance(touches),
+            startZoom: state.mapZoom
+          };
+          return;
+        }
+
+        finishGestureZoom();
+      }
+
+      function handleMapWheel(event) {
+        if (state.isResortSheetOpen || state.isSwitchingResort) {
+          return;
+        }
+
+        event.preventDefault();
+        ensureCompassListening(true);
+        finishGestureZoom();
+        const delta = event.deltaY < 0 ? 0.12 : -0.12;
+        applyZoomValue(state.mapZoom + delta, state.heading, { isGestureZooming: false });
+      }
+
+      function handleZoomIn() {
+        resetSosPress({ suppressTap: true });
+        closeSosConfirm();
+        finishGestureZoom();
+        applyZoom(state.mapZoomIndex + 1);
+      }
+
+      function handleZoomOut() {
+        resetSosPress({ suppressTap: true });
+        closeSosConfirm();
+        finishGestureZoom();
+        applyZoom(state.mapZoomIndex - 1);
+      }
+
+      function bindEvents() {
+        els.switcherTrigger.addEventListener('click', () => {
+          ensureCompassListening(true);
+          toggleResortSheet();
+        });
+
+        els.switcherSheet.addEventListener('click', (event) => {
+          if (event.target instanceof HTMLElement && event.target.dataset.closeSheet === 'true') {
+            closeResortSheet();
+          }
+        });
+
+        els.resortList.addEventListener('click', (event) => {
+          const target = event.target instanceof Element ? event.target.closest('[data-resort-key]') : null;
+          if (!(target instanceof HTMLElement)) {
+            return;
+          }
+
+          ensureCompassListening(true);
+          switchResort(target.dataset.resortKey || '');
+        });
+
+        els.zoomInBtn.addEventListener('click', () => {
+          ensureCompassListening(true);
+          handleZoomIn();
+        });
+
+        els.zoomOutBtn.addEventListener('click', () => {
+          ensureCompassListening(true);
+          handleZoomOut();
+        });
+
+        els.locateBtn.addEventListener('click', () => {
+          ensureCompassListening(true);
+          handleLocateTap();
+        });
+
+        els.sosButton.addEventListener('click', handleSosButtonClick);
+        els.sosButton.addEventListener('pointerdown', handleSosPressStart);
+        els.sosButton.addEventListener('pointermove', handleSosPressMove);
+        els.sosButton.addEventListener('pointerup', handleSosPressEnd);
+        els.sosButton.addEventListener('pointercancel', () => {
+          resetSosPress({ suppressTap: true });
+        });
+        els.sosButton.addEventListener('lostpointercapture', () => {
+          if (state.isSosPressing) {
+            resetSosPress({ suppressTap: true });
+          }
+        });
+
+        els.cancelSosBtn.addEventListener('click', closeSosConfirm);
+        els.confirmSosBtn.addEventListener('click', handleSosConfirmCall);
+        els.sosConfirm.addEventListener('click', (event) => {
+          if (event.target instanceof HTMLElement && event.target.dataset.closeSos === 'true') {
+            closeSosConfirm();
+          }
+        });
+
+        els.planMap.addEventListener('touchstart', handleMapTouchStart, { passive: false });
+        els.planMap.addEventListener('touchmove', handleMapTouchMove, { passive: false });
+        els.planMap.addEventListener('touchend', handleMapTouchEnd, { passive: true });
+        els.planMap.addEventListener('touchcancel', finishGestureZoom, { passive: true });
+        els.planMap.addEventListener('wheel', handleMapWheel, { passive: false });
+        els.planMap.addEventListener('pointerdown', () => {
+          ensureCompassListening(true);
+        });
+
+        window.addEventListener('resize', refreshSosButtonRect);
+        window.addEventListener('orientationchange', refreshSosButtonRect);
+        window.addEventListener('pagehide', () => {
+          clearLayerSwitchTimer();
+          resetSosPress({ suppressTap: true });
+          finishGestureZoom();
+        });
+
+        document.addEventListener('visibilitychange', () => {
+          if (document.hidden) {
+            resetSosPress({ suppressTap: true });
+            finishGestureZoom();
+            closeSosConfirm();
+          }
+        });
+
+        document.addEventListener('keydown', (event) => {
+          if (event.key === 'Escape') {
+            closeResortSheet();
+            closeSosConfirm();
+          }
+
+          if (event.key === '+' || event.key === '=') {
+            handleZoomIn();
+          }
+
+          if (event.key === '-' || event.key === '_') {
+            handleZoomOut();
+          }
+        });
+      }
+
+      function init() {
+        syncAll();
+        bindEvents();
+        refreshSosButtonRect();
+        ensureCompassListening(false);
+      }
+
+      init();
+    })();
+  </script>
+</body>
+</html>
